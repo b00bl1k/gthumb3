@@ -352,6 +352,20 @@ _cd_client_find_device_for_task (CdClient *cd_client,
 {
 	ProfilesData *data = g_task_get_task_data (task);
 
+	if (data->monitor_name == NULL) {
+		// The monitor model can be NULL (e.g. under some
+		// sandboxed / non-standard display setups); colord's
+		// property-based lookup requires a non-NULL value, so fall
+		// back to a generic display-kind lookup instead of passing
+		// NULL into libcolord.
+		cd_client_get_devices_by_kind (cd_client,
+					       CD_DEVICE_KIND_DISPLAY,
+					       g_task_get_cancellable (task),
+					       find_device_by_kind_cb,
+					       task);
+		return;
+	}
+
 	cd_client_find_device_by_property (cd_client,
 					   CD_DEVICE_PROPERTY_MODEL,
 					   data->monitor_name,
@@ -413,7 +427,7 @@ gth_color_manager_get_profile_async (GthColorManager	 *self,
 		char          *id;
 		GthICCProfile *profile;
 
-		id = g_strdup_printf ("monitor://%s", monitor_name);
+		id = g_strdup_printf ("monitor://%s", (monitor_name != NULL) ? monitor_name : "unknown");
 		profile = _gth_color_manager_get_profile (self, id);
 		if (profile != NULL) {
 			g_task_return_pointer (task, g_object_ref (profile), g_object_unref);
