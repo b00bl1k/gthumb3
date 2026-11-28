@@ -1351,6 +1351,7 @@ thumbnail_job_ready_cb (GObject      *source_object,
 		g_print (" file_list->priv->cancelling: %d\n", file_list->priv->cancelling);
 #endif
 		cairo_surface_destroy (image);
+		g_clear_error (&error);
 		thumbnail_job_free (job);
 		return;
 	}
@@ -1397,6 +1398,7 @@ thumbnail_job_ready_cb (GObject      *source_object,
 	}
 
 	cairo_surface_destroy (image);
+	g_clear_error (&error);
 	thumbnail_job_free (job);
 
 	start_update_next_thumb (file_list, TRUE);
