@@ -1805,7 +1805,11 @@ _g_content_type_guess_from_name (const char *filename)
 		return "image/jxl";
 #endif
 
-	return g_content_type_guess (filename, NULL, 0, NULL);
+	char *guessed = g_content_type_guess (filename, NULL, 0, NULL);
+	const char *result = g_intern_string (guessed);
+	g_free (guessed);
+
+	return result;
 }
 
 
@@ -1909,8 +1913,11 @@ _g_content_type_get_from_stream (GInputStream  *istream,
 	}
 
 	content_type = get_mime_type_from_magic_numbers (buffer, n);
-	if (content_type == NULL)
-		content_type = g_content_type_guess (NULL, buffer, n, &result_uncertain);
+	if (content_type == NULL) {
+		char *guessed = g_content_type_guess (NULL, buffer, n, &result_uncertain);
+		content_type = g_intern_string (guessed);
+		g_free (guessed);
+	}
 	if (result_uncertain)
 		content_type = NULL;
 
