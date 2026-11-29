@@ -120,24 +120,41 @@ gth_thumb_loader_init (GthThumbLoader *self)
 
 
 typedef struct {
-	guint event_id;
 	GCancellable *cancellable;
-	GthFileData *file_data;
-	gboolean timed_out;
-} InternalThumbnailer;
+	char         *uri;
+} ThumbnailerTimeout;
+
+
+static void
+thumbnailer_timeout_free (gpointer user_data)
+{
+	ThumbnailerTimeout *data = user_data;
+
+	g_object_unref (data->cancellable);
+	g_free (data->uri);
+	g_free (data);
+}
 
 
 static gboolean
-cancel_internal_thumbnailer_cb (gpointer user_data)
+thumbnailer_timeout_cb (gpointer user_data)
 {
-	InternalThumbnailer *data = user_data;
-	if (data->cancellable != NULL) {
-		g_warning ("THUMBNAILER TIMEOUT for %s\n", g_file_get_uri (data->file_data->file));
+	ThumbnailerTimeout *data = user_data;
+
+	if (! g_cancellable_is_cancelled (data->cancellable)) {
+		g_warning ("THUMBNAILER TIMEOUT for %s", data->uri);
 		g_cancellable_cancel (data->cancellable);
 	}
-	data->event_id = 0;
-	data->timed_out = TRUE;
+
 	return G_SOURCE_REMOVE;
+}
+
+
+static void
+parent_cancelled_cb (GCancellable *parent,
+		     gpointer      user_data)
+{
+	g_cancellable_cancel (G_CANCELLABLE (user_data));
 }
 
 
@@ -210,13 +227,28 @@ generate_thumbnail (GInputStream  *istream,
 
 		thumbnailer = gth_main_get_image_loader_func (mime_type, GTH_IMAGE_FORMAT_CAIRO_SURFACE);
 		if (thumbnailer != NULL) {
-			InternalThumbnailer internal_thumbnailer;
-			internal_thumbnailer.file_data = file_data;
-			internal_thumbnailer.cancellable = cancellable;
-			internal_thumbnailer.timed_out = FALSE;
-			internal_thumbnailer.event_id = g_timeout_add (MAX_THUMBNAILER_LIFETIME,
-								       cancel_internal_thumbnailer_cb,
-								       &internal_thumbnailer);
+			GCancellable       *thumbnailer_cancellable;
+			gulong              parent_cancelled_id = 0;
+			ThumbnailerTimeout *timeout_data;
+			GSource            *timeout;
+
+			thumbnailer_cancellable = g_cancellable_new ();
+			if (cancellable != NULL)
+				parent_cancelled_id = g_cancellable_connect (cancellable,
+									     G_CALLBACK (parent_cancelled_cb),
+									     g_object_ref (thumbnailer_cancellable),
+									     g_object_unref);
+
+			timeout_data = g_new0 (ThumbnailerTimeout, 1);
+			timeout_data->cancellable = g_object_ref (thumbnailer_cancellable);
+			timeout_data->uri = g_strdup (uri);
+			timeout = g_timeout_source_new (MAX_THUMBNAILER_LIFETIME);
+			g_source_set_callback (timeout,
+					       thumbnailer_timeout_cb,
+					       timeout_data,
+					       thumbnailer_timeout_free);
+			g_source_attach (timeout, NULL);
+
 			image = thumbnailer (istream,
 					     file_data,
 					     self->priv->cache_max_size,
@@ -224,13 +256,14 @@ generate_thumbnail (GInputStream  *istream,
 					     original_height,
 					     NULL,
 					     NULL,
-					     cancellable,
+					     thumbnailer_cancellable,
 					     error);
 
-			if (internal_thumbnailer.timed_out && (cancellable != NULL))
-				g_cancellable_reset (cancellable);
-			if (internal_thumbnailer.event_id != 0)
-				g_source_remove (internal_thumbnailer.event_id);
+			g_source_destroy (timeout);
+			g_source_unref (timeout);
+			if (parent_cancelled_id != 0)
+				g_cancellable_disconnect (cancellable, parent_cancelled_id);
+			g_object_unref (thumbnailer_cancellable);
 		}
 	}
 
