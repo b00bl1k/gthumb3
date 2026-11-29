@@ -321,8 +321,10 @@ _gth_image_viewer_page_load_with_preloader (GthImageViewerPage  *self,
 							     profile_ready_cb,
 							     profile_data);
 
+			g_free (monitor_name);
 			return;
 		}
+		g_free (monitor_name);
 	}
 
 	GthICCProfile *default_profile = self->priv->apply_icc_profile ? gth_icc_profile_new_srgb () : NULL;
