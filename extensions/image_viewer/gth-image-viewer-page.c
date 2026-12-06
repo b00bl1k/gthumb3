@@ -400,7 +400,11 @@ different_quality_ready_cb (GObject		*source_object,
 	if (! self->priv->active)
 		goto clear_data;
 
-	if (! (self->priv->image_changed && requested == NULL) && ! _g_file_equal (requested->file, self->priv->file_data->file))
+	if (requested == GTH_MODIFIED_IMAGE) {
+		if (! self->priv->image_changed)
+			goto clear_data;
+	}
+	else if (self->priv->image_changed || ! _g_file_equal (requested->file, self->priv->file_data->file))
 		goto clear_data;
 
 	if (image == NULL)
