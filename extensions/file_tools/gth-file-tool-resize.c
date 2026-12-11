@@ -50,6 +50,7 @@ struct _GthFileToolResizePrivate {
 	gboolean         high_quality;
 	GthUnit          unit;
 	GthTask         *resize_task;
+	gboolean         resize_task_applies;
 	gboolean         closing;
 	gboolean         apply_to_original;
 	guint            update_size_id;
@@ -92,8 +93,11 @@ resize_task_completed_cb (GthTask  *task,
 	GthFileToolResize *self = user_data;
 	GtkWidget         *window;
 	GthViewerPage     *viewer_page;
+	gboolean           task_applies;
 
+	task_applies = self->priv->resize_task_applies;
 	self->priv->resize_task = NULL;
+	self->priv->resize_task_applies = FALSE;
 
 	if (self->priv->closing) {
 		g_object_unref (task);
@@ -101,9 +105,18 @@ resize_task_completed_cb (GthTask  *task,
 		return;
 	}
 
+	if (self->priv->apply_to_original && ! task_applies) {
+		g_object_unref (task);
+		update_image_size (self);
+		return;
+	}
+
 	if (error != NULL) {
-		if (g_error_matches (error, G_IO_ERROR, G_IO_ERROR_CANCELLED))
+		if (g_error_matches (error, G_IO_ERROR, G_IO_ERROR_CANCELLED)
+		    || g_error_matches (error, GTH_TASK_ERROR, GTH_TASK_ERROR_CANCELLED))
+		{
 			update_image_size (self);
+		}
 		g_object_unref (task);
 		return;
 	}
@@ -178,7 +191,8 @@ update_image_size_cb (gpointer user_data)
 	self->priv->update_size_id = 0;
 
 	if (self->priv->resize_task != NULL) {
-		gth_task_cancel (self->priv->resize_task);
+		if (! self->priv->apply_to_original)
+			gth_task_cancel (self->priv->resize_task);
 		return FALSE;
 	}
 
@@ -188,6 +202,12 @@ update_image_size_cb (gpointer user_data)
 						      NULL,
 						      self,
 						      NULL);
+	self->priv->resize_task_applies = self->priv->apply_to_original;
+	if (! self->priv->apply_to_original) {
+		/* the labels are updated when the preview is ready */
+		gtk_label_set_text (GTK_LABEL (GET_WIDGET ("new_dimensions_label")), "…");
+		gtk_label_set_text (GTK_LABEL (GET_WIDGET ("scale_factor_label")), "…");
+	}
 	if (self->priv->apply_to_original)
 		gth_image_task_set_source_surface (GTH_IMAGE_TASK (self->priv->resize_task), gth_image_viewer_page_tool_get_source (GTH_IMAGE_VIEWER_PAGE_TOOL (self)));
 	else
