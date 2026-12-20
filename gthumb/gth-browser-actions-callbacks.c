@@ -132,7 +132,7 @@ gth_browser_activate_about (GSimpleAction *action,
 			       "translator-credits", _("translator-credits"),
 			       "license", license_text,
 			       "wrap-license", TRUE,
-			       "website", "https://gitlab.gnome.org/GNOME/gthumb/",
+			       "website", "https://github.com/b00bl1k/gthumb3",
 			       (logo != NULL ? "logo" : NULL), logo,
 			       NULL);
 
