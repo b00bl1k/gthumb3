@@ -1,3 +1,18 @@
+Version 3.12.13
+~~~~~~~~~~~~~~~
+Released: 2026-12-20
+
+Bugfixes:
+ * Fixed various memory leaks
+ * Fixed a race in the internal thumbnailer
+ * Fixed a crash when undoing or reverting image changes
+ * Fixed resize not applied when Accept is pressed during the preview
+ * Fixed crash when reading the orientation tag of some TIFF files
+ * Fixed crash when the monitor has no model name
+
+Translations:
+ * Lithuanian (Aurimas Černius)
+
 Version 3.12.12
 ~~~~~~~~~~~~~~~
 Released: 2026-09-27
